@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>PaddleOCR Web Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .input-section, .preview-section, .result-section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #preview {
+            max-width: 100%;
+            max-height: 400px;
+            display: block;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        #result {
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: #f0f8ff;
+            padding: 15px;
+            border-left: 4px solid #2196F3;
+            font-family: monospace;
+        }
+        .hidden {
+            display: none;
+        }
+        .section-title {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+    </style>
+</head>
+<body>
+    <h1>📝 PaddleOCR Web Client</h1>
+
+    <div class="input-section">
+        <h2 class="section-title">📥 输入图片</h2>
+        <div class="input-group">
+            <label for="imageFile">📁 上传本地图片：</label>
+            <input type="file" id="imageFile" accept="image/*" />
+        </div>
+        <div class="input-group">
+            <label for="imageUrl">🌐 图片 URL：</label>
+            <input type="url" id="imageUrl" placeholder="https://example.com/image.jpg" />
+        </div>
+        <div class="input-group">
+            <label for="imageBase64">🖼️ Base64 图片（可选）：</label>
+            <textarea id="imageBase64" rows="2" placeholder="data:image/png;base64,..."></textarea>
+        </div>
+        <button onclick="sendOcrRequest()">🔍 开始 OCR 识别</button>
+    </div>
+
+    <div class="preview-section hidden" id="previewSection">
+        <h2 class="section-title">🖼️ 原始图片</h2>
+        <img id="preview" alt="Preview will appear here" />
+    </div>
+
+    <div class="result-section hidden" id="resultSection">
+        <h2 class="section-title">✅ OCR 识别结果</h2>
+        <pre id="result"></pre>
+    </div>
+
+    <script>
+        // 全局变量：保存当前图片的 data URL 或 URL
+        let currentImageUrl = '';
+
+        // 文件选择时预览
+        document.getElementById('imageFile').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    currentImageUrl = reader.result; // data URL
+                    showPreview(currentImageUrl);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // URL 输入时预览（失去焦点或回车）
+        document.getElementById('imageUrl').addEventListener('blur', updatePreviewFromUrl);
+        document.getElementById('imageUrl').addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') updatePreviewFromUrl();
+        });
+
+        // Base64 输入时预览（失去焦点）
+        document.getElementById('imageBase64').addEventListener('blur', () => {
+            const val = document.getElementById('imageBase64').value.trim();
+            if (val.startsWith('data:image')) {
+                currentImageUrl = val;
+                showPreview(currentImageUrl);
+            }
+        });
+
+        function updatePreviewFromUrl() {
+            const url = document.getElementById('imageUrl').value.trim();
+            if (url && isValidUrl(url)) {
+                currentImageUrl = url;
+                showPreview(url);
+            }
+        }
+
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function showPreview(src) {
+            const img = document.getElementById('preview');
+            img.src = src;
+            img.onload = () => {
+                document.getElementById('previewSection').classList.remove('hidden');
+            };
+            img.onerror = () => {
+                alert('无法加载图片，请检查格式或链接');
+                document.getElementById('previewSection').classList.add('hidden');
+            };
+        }
+
+        async function sendOcrRequest() {
+            const fileInput = document.getElementById('imageFile').files[0];
+            const urlInput = document.getElementById('imageUrl').value.trim();
+            const base64Input = document.getElementById('imageBase64').value.trim();
+
+            if (!fileInput && !urlInput && !base64Input) {
+                alert("请提供至少一种图片输入（文件、URL 或 Base64）");
+                return;
+            }
+
+            // 如果没有预览，尝试设置 currentImageUrl
+            if (!currentImageUrl) {
+                if (urlInput && isValidUrl(urlInput)) {
+                    currentImageUrl = urlInput;
+                } else if (base64Input && base64Input.startsWith('data:image')) {
+                    currentImageUrl = base64Input;
+                } else if (fileInput) {
+                    // 应该已有，但以防万一
+                    const reader = new FileReader();
+                    await new Promise(resolve => {
+                        reader.onload = () => {
+                            currentImageUrl = reader.result;
+                            resolve();
+                        };
+                        reader.readAsDataURL(fileInput);
+                    });
+                }
+            }
+
+            const formData = new FormData();
+            if (urlInput) formData.append('image_url', urlInput);
+            if (base64Input) formData.append('image_base64', base64Input);
+            if (fileInput) formData.append('image_file', fileInput);
+
+            const resultDiv = document.getElementById('result');
+            const resultSection = document.getElementById('resultSection');
+            resultDiv.textContent = "正在识别中...";
+            resultSection.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/api/v1/ocr', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // 确保图片已显示
+                    if (currentImageUrl) {
+                        showPreview(currentImageUrl);
+                    }
+
+                    let output = "";
+                    if (data.data.length === 0) {
+                        output = "⚠️ 未检测到任何文字";
+                    } else {
+                        data.data.forEach((item, i) => {
+                            output += item;
+                            output += "\n"
+                        });
+                    }
+                    resultDiv.textContent = output;
+                } else {
+                    resultDiv.textContent = `❌ 错误: ${data.detail || '未知错误'}`;
+                }
+            } catch (error) {
+                resultDiv.textContent = `⚠️ 请求失败: ${error.message}`;
+            }
+        }
+
+        // 可选：粘贴截图自动填充 Base64 并预览
+        document.addEventListener('paste', async (e) => {
+            const items = e.clipboardData.items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    const blob = items[i].getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const base64Str = reader.result;
+                        document.getElementById('imageBase64').value = base64Str;
+                        currentImageUrl = base64Str;
+                        showPreview(base64Str);
+                    };
+                    reader.readAsDataURL(blob);
+                    break;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
