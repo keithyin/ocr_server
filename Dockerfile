@@ -17,13 +17,13 @@ RUN source /root/miniconda3/etc/profile.d/conda.sh \
     && pip install uvicorn \
     && pip install python-multipart
     
-COPY ./ /root/projects
+COPY ./ /root/projects/ocr_server
 
-ENV  PADDLE_HOME=/root/paddlemodels
-ENV  PADDLE_MODULES_DIR=/root/paddlemodels
+# ENV  PADDLE_HOME=/root/paddlemodels
+# ENV  PADDLE_MODULES_DIR=/root/paddlemodels
 
 EXPOSE 8000
 
-VOLUME /root/paddlemodels
+VOLUME /root/.paddlex/
 
-CMD ["/bin/bash", "-c", "source /root/miniconda3/etc/profile.d/conda.sh && conda activate ocr-env && cd /root/projects/ocr_server && uvicorn app.main:app"]
+CMD ["/bin/bash", "-c", "source /root/miniconda3/etc/profile.d/conda.sh && conda activate ocr-env && cd /root/projects/ocr_server && uvicorn app.main:app --host 0.0.0.0"]
