@@ -79,11 +79,11 @@ class OCRAPI:
         if not result or not result[0]:
             return []
         
-        print(result[0]["rec_texts"])
-        print(result[0]["rec_polys"])
+        # print(result[0]["rec_texts"])
+        # print(result[0]["rec_polys"])
         
-        print(len(result[0]["rec_texts"]))
-        print(len(result[0]["rec_polys"]))
+        # print(len(result[0]["rec_texts"]))
+        # print(len(result[0]["rec_polys"]))
         # result[0].print()
 
         # 标准化输出格式
